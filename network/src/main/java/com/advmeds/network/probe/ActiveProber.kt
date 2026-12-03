@@ -83,10 +83,15 @@ data class ProbeReport(
  */
 class ActiveProber(
     context: Context,
-    private val config: NetworkConfig = NetworkConfig(),
+    config: NetworkConfig = NetworkConfig(),
     baseClient: OkHttpClient? = null,
     private val logger: NetworkLogger = NetworkLogger.NONE,
 ) {
+
+    /** 目前使用的設定；由 [com.advmeds.network.monitor.NetworkMonitor.updateConfig] 更新，下一次探測生效 */
+    @Volatile
+    var config: NetworkConfig = config
+        internal set
 
     private val connectivityManager =
         context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -171,13 +176,15 @@ class ActiveProber(
             ).also { log(it) }
         }
 
+        // 只取一次：探測中途 updateConfig 時，同一份報告仍用同一份設定
+        val cfg = config
         val report = coroutineScope {
-            val company = async { probeAll(config.resolvedCompanyProbeUrls, expectedCode = null, followRedirects = true) }
-            val external = async { probeAll(config.resolvedExternalProbeUrls, expectedCode = 204, followRedirects = false) }
-            val serverTime = async { probeAll(config.resolvedServerTimeUrls, expectedCode = null, followRedirects = false) }
+            val company = async { probeAll(cfg.resolvedCompanyProbeUrls, expectedCode = null, followRedirects = true) }
+            val external = async { probeAll(cfg.resolvedExternalProbeUrls, expectedCode = 204, followRedirects = false) }
+            val serverTime = async { probeAll(cfg.resolvedServerTimeUrls, expectedCode = null, followRedirects = false) }
             val service = async { serviceUrl?.let { probe(it, expectedCode = null, followRedirects = true) } }
             val internal = async { serviceUrl?.let { isInternal(it) } ?: false }
-            val resolvedIps = async { resolveCompanyIps() }
+            val resolvedIps = async { resolveCompanyIps(cfg) }
 
             val companyResults = company.await()
             val externalResults = external.await()
@@ -192,7 +199,7 @@ class ActiveProber(
             val bestExternal = ProbeVerdict.bestOf(externalResults.map { it.result })
             val serviceProbe = serviceResult?.result
             val ips = resolvedIps.await()
-            val allowlistIps = config.resolvedAllowlistIps
+            val allowlistIps = cfg.resolvedAllowlistIps
 
             val input = DiagnosisInput(
                 hasNetwork = true,
@@ -270,8 +277,8 @@ class ActiveProber(
         InternalAddress.isInternalService(host, resolved)
     }
 
-    private suspend fun resolveCompanyIps(): List<String> = withContext(Dispatchers.IO) {
-        config.resolvedCompanyHosts.flatMap { host ->
+    private suspend fun resolveCompanyIps(cfg: NetworkConfig): List<String> = withContext(Dispatchers.IO) {
+        cfg.resolvedCompanyHosts.flatMap { host ->
             runCatching { InetAddress.getAllByName(host).mapNotNull { it.hostAddress } }.getOrDefault(emptyList())
         }.distinct()
     }

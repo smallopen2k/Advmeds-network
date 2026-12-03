@@ -43,7 +43,7 @@
 2. 在 `app/build.gradle` 加入（AAR 不會帶入相依套件，App 需自備 coroutines 1.6.4 以上與 OkHttp 4.7.2 以上）：
 
 ```groovy
-implementation files('libs/advmeds-network-0.2.0-release.aar')
+implementation files('libs/advmeds-network-0.3.0-release.aar')
 ```
 
 3. 讀時間網址是 `http://`，App 需允許明文連線（`usesCleartextTraffic` 或 network security config）。
@@ -64,6 +64,12 @@ monitor.reportHeartbeat(connected = true)
 
 // 畫面
 monitor.snapshot.collect { it.state; it.indicator }
+
+// 公司主機或探測網址要等讀完設定才知道時（例如照護站可自訂伺服器），之後再更換
+monitor.updateConfig(NetworkConfig(
+    companyHosts = ListSetting.Only(listOf("my-server.example.com")),
+    companyProbeUrls = ListSetting.Only(listOf("https://my-server.example.com/")),
+))
 
 // 進入「連不到公司」時會自動探測一次；也可手動
 val report = monitor.probeNow()

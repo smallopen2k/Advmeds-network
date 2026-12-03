@@ -9,6 +9,8 @@ import android.widget.ScrollView
 import android.widget.TextView
 import com.advmeds.network.AdvmedsNetwork
 import com.advmeds.network.NetworkLogger
+import com.advmeds.network.core.config.ListSetting
+import com.advmeds.network.core.config.NetworkConfig
 import com.advmeds.network.monitor.CompanyApiInterceptor
 import com.advmeds.network.monitor.NetworkMonitor
 import com.advmeds.network.probe.ProbeReport
@@ -53,6 +55,7 @@ class DemoActivity : Activity() {
             addView(button("心跳：連上") { monitor.reportHeartbeat(true) })
             addView(button("心跳：斷線") { monitor.reportHeartbeat(false) })
             addView(button("呼叫公司 API 一次") { callCompanyApi() })
+            addView(button("設定：切換公司主機（預設 ⇄ 只用 example.com）") { toggleConfig() })
             addView(output)
         }
         setContentView(ScrollView(this).apply { addView(root) })
@@ -62,6 +65,7 @@ class DemoActivity : Activity() {
                 .collect { (snapshot, probe) ->
                     output.text = buildString {
                         appendLine("Library ${AdvmedsNetwork.VERSION}")
+                        appendLine("公司主機：${monitor.config.resolvedCompanyHosts}")
                         appendLine()
                         appendLine("【持續監看】${time()}")
                         appendLine("總判斷：${snapshot.state}")
@@ -69,6 +73,7 @@ class DemoActivity : Activity() {
                         appendLine("系統網路：${snapshot.system}　類型：${snapshot.transport}　RSSI：${snapshot.wifiRssi}")
                         appendLine("待驗證：${snapshot.captivePortal}")
                         appendLine("心跳：${snapshot.heartbeat}　API：${snapshot.api}")
+                        appendLine("API 最後結果：${monitor.lastApiResult.value?.let { "${it.success} ${it.reason}" } ?: "無"}")
                         appendLine()
                         append(probe?.let { describe(it) } ?: "【主動探測】尚未執行")
                     }
@@ -91,6 +96,21 @@ class DemoActivity : Activity() {
                 }.onFailure { Log.d(TAG, "呼叫公司 API 失敗", it) }
             }
         }
+    }
+
+    /** 驗證 updateConfig：切到 example.com 後，呼叫公司 API 應被忽略，主動探測改打 example.com */
+    private fun toggleConfig() {
+        val useDefault = monitor.config.resolvedCompanyHosts != NetworkConfig.DEFAULT_COMPANY_HOSTS
+        monitor.updateConfig(
+            if (useDefault) {
+                NetworkConfig()
+            } else {
+                NetworkConfig(
+                    companyHosts = ListSetting.Only(listOf("example.com")),
+                    companyProbeUrls = ListSetting.Only(listOf("https://example.com/")),
+                )
+            }
+        )
     }
 
     private fun describe(report: ProbeReport) = buildString {

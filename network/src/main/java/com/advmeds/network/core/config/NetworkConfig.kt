@@ -11,7 +11,10 @@ data class NetworkConfig(
     val allowlistIps: ListSetting<String> = ListSetting.UseDefault,
     /** 公司主機名稱：連得到任一台即視為連得到公司 */
     val companyHosts: ListSetting<String> = ListSetting.UseDefault,
-    /** 主動探測公司用的網址：任一個有回應（含 HTTP 錯誤）即視為連得到公司 */
+    /**
+     * 主動探測公司用的網址：任一個有回應（含 HTTP 錯誤）即視為連得到公司。
+     * 不可給空清單：沒有公司網址時無法判斷，報告會同時是「未發現問題」與「連不到公司」。
+     */
     val companyProbeUrls: ListSetting<String> = ListSetting.UseDefault,
     /** 外網探測網址：只當附帶資訊，不影響正常／異常判斷（計畫書決策 6） */
     val externalProbeUrls: ListSetting<String> = ListSetting.UseDefault,

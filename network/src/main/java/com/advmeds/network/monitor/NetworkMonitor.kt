@@ -60,10 +60,16 @@ import kotlinx.coroutines.sync.withLock
  */
 class NetworkMonitor(
     context: Context,
-    private val config: NetworkConfig = NetworkConfig(),
+    config: NetworkConfig = NetworkConfig(),
     private val logger: NetworkLogger = NetworkLogger.NONE,
     private val prober: ActiveProber = ActiveProber(context, config, logger = logger),
 ) {
+
+    /** 設定放在 Flow 裡，[updateConfig] 後總判斷立即重算 */
+    private val configFlow = MutableStateFlow(config)
+
+    /** 目前使用的設定，用 [updateConfig] 更換 */
+    val config: NetworkConfig get() = configFlow.value
 
     private val appContext = context.applicationContext
 
@@ -81,7 +87,10 @@ class NetworkMonitor(
     private val heartbeat = MutableStateFlow(CloudCheck.UNKNOWN)
     private val transport = MutableStateFlow(NetworkTransport.NONE)
     private val wifiRssi = MutableStateFlow<Int?>(null)
-    private val lastApiResult = MutableStateFlow<CloudApiResult?>(null)
+    private val _lastApiResult = MutableStateFlow<CloudApiResult?>(null)
+
+    /** 最近一次公司 API 結果（含原因與時間），供使用端的除錯畫面顯示；照護站對應原本的 CloudApiHealthProbe.lastResult */
+    val lastApiResult: StateFlow<CloudApiResult?> = _lastApiResult.asStateFlow()
 
     /** 系統網路最近一次從斷線恢復的時間點，早於此時間的結果不採用 */
     private val connectedSince = MutableStateFlow(0L)
@@ -111,12 +120,12 @@ class NetworkMonitor(
         }
     }
 
-    private val heartbeatCheck = combine(heartbeat, connectedSince, freshTicker) { raw, since, _ ->
-        heartbeatCheckOf(raw, SystemClock.elapsedRealtime(), reconnectedAt = since, graceMillis = config.heartbeatReconnectGraceMillis)
+    private val heartbeatCheck = combine(heartbeat, connectedSince, freshTicker, configFlow) { raw, since, _, cfg ->
+        heartbeatCheckOf(raw, SystemClock.elapsedRealtime(), reconnectedAt = since, graceMillis = cfg.heartbeatReconnectGraceMillis)
     }
 
-    private val apiCheck = combine(lastApiResult, freshTicker, connectedSince) { last, _, since ->
-        apiCheckOf(last, SystemClock.elapsedRealtime(), config.apiResultFreshMillis, validAfter = since)
+    private val apiCheck = combine(_lastApiResult, freshTicker, connectedSince, configFlow) { last, _, since, cfg ->
+        apiCheckOf(last, SystemClock.elapsedRealtime(), cfg.apiResultFreshMillis, validAfter = since)
     }
 
     val snapshot: StateFlow<NetworkHealthSnapshot> =
@@ -173,11 +182,29 @@ class NetworkMonitor(
         heartbeat.value = if (connected) CloudCheck.OK else CloudCheck.FAIL
     }
 
+    /**
+     * 更換設定（例如使用端讀完伺服器網址後，才知道公司主機與探測網址）。
+     * - 之後的 API 記錄、心跳寬限、API 有效期與主動探測都改用新設定，總判斷立即重算。
+     * - 公司主機改變時清掉舊的 API 結果：舊伺服器的成功不能代表新伺服器連得到。
+     * - 心跳與 [lastProbe] 保留：心跳由使用端重新回報；探測結果只是診斷細節。
+     * - 傳入自訂 [ActiveProber] 時，它的設定也會一起被換掉。
+     *
+     * 若要「設定好主機前不記錄任何 API 結果」（照護站原本的行為）：建立時給
+     * `companyHosts = ListSetting.Only(emptyList())`，讀完設定呼叫本函式後再 [start]。
+     */
+    fun updateConfig(config: NetworkConfig) {
+        val hostsChanged = config.resolvedCompanyHosts != this.config.resolvedCompanyHosts
+        prober.config = config
+        if (hostsChanged) _lastApiResult.value = null
+        configFlow.value = config
+        logger.log("NetworkMonitor 設定更新：公司主機=${config.resolvedCompanyHosts}　公司探測=${config.resolvedCompanyProbeUrls}", null)
+    }
+
     /** 收到 HTTP 回應時呼叫；非公司主機會被忽略 */
     fun recordApiResponse(host: String, code: Int, contentType: String?) {
         runCatching {
             if (!config.isCompanyHost(host)) return
-            lastApiResult.value = CloudApiResult(
+            _lastApiResult.value = CloudApiResult(
                 success = isCloudReachableResponse(code, contentType),
                 timeMillis = SystemClock.elapsedRealtime(),
                 reason = "HTTP $code${contentType?.let { " $it" } ?: ""}",
@@ -190,7 +217,7 @@ class NetworkMonitor(
         runCatching {
             if (isCanceled) return
             if (!config.isCompanyHost(host)) return
-            lastApiResult.value = CloudApiResult(
+            _lastApiResult.value = CloudApiResult(
                 success = false,
                 timeMillis = SystemClock.elapsedRealtime(),
                 reason = error.javaClass.simpleName,
@@ -320,7 +347,7 @@ class NetworkMonitor(
             snapshot.collect {
                 if (it.state == lastState) return@collect
                 lastState = it.state
-                val apiReason = lastApiResult.value?.reason ?: "無"
+                val apiReason = _lastApiResult.value?.reason ?: "無"
                 logger.log(
                     "NetworkHealth 總判斷：${it.state}（系統=${it.system}, 待驗證=${it.captivePortal}, " +
                         "心跳=${it.heartbeat}, API=${it.api}, API最後結果=$apiReason）",
