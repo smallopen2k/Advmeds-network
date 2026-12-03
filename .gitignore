@@ -1,0 +1,24 @@
+# Gradle
+.gradle/
+build/
+.kotlin/
+
+# 本機設定（SDK 路徑）
+local.properties
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+
+# 匯出的 AAR（由 export-aar.sh 產生，不進版控）
+release/
+
+# macOS
+.DS_Store
+
+# Log
+*.log
+*.hprof

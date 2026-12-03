@@ -1,0 +1,49 @@
+plugins {
+    id 'com.android.library'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace 'com.advmeds.network'
+    compileSdk 34
+
+    defaultConfig {
+        // 照護站是公司最舊的使用端（minSdk 22），不可再提高
+        minSdk 22
+        consumerProguardFiles 'consumer-rules.pro'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+
+    // 產出檔名：advmeds-network-<版本>-release.aar
+    libraryVariants.all { variant ->
+        variant.outputs.all {
+            outputFileName = "${project.property('LIBRARY_ARTIFACT_ID')}-${project.property('LIBRARY_VERSION_NAME')}-${variant.name}.aar"
+        }
+    }
+}
+
+dependencies {
+    // 第一階段只有純 Kotlin 判斷核心，不依賴 Android 或第三方套件
+    testImplementation 'junit:junit:4.13.2'
+}
+
+// 複製 release AAR 到根目錄 release/
+tasks.register('copyAarToRoot', Copy) {
+    dependsOn 'assembleRelease'
+    from layout.buildDirectory.dir('outputs/aar')
+    into rootProject.file('release')
+    include '*-release.aar'
+}
