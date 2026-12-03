@@ -63,6 +63,8 @@ class NetworkMonitor(
     config: NetworkConfig = NetworkConfig(),
     private val logger: NetworkLogger = NetworkLogger.NONE,
     private val prober: ActiveProber = ActiveProber(context, config, logger = logger),
+    /** 日誌中心跳來源的名稱，例如照護站傳 "SignalR"，讓日誌沿用原本的關鍵字 */
+    private val heartbeatLogName: String = "心跳",
 ) {
 
     /** 設定放在 Flow 裡，[updateConfig] 後總判斷立即重算 */
@@ -350,7 +352,7 @@ class NetworkMonitor(
                 val apiReason = _lastApiResult.value?.reason ?: "無"
                 logger.log(
                     "NetworkHealth 總判斷：${it.state}（系統=${it.system}, 待驗證=${it.captivePortal}, " +
-                        "心跳=${it.heartbeat}, API=${it.api}, API最後結果=$apiReason）",
+                        "$heartbeatLogName=${it.heartbeat}, API=${it.api}, API最後結果=$apiReason）",
                     null,
                 )
                 if (it.state == NetworkHealthState.CLOUD_UNREACHABLE && autoProbeJob?.isActive != true) {

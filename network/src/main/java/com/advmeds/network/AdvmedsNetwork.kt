@@ -9,5 +9,5 @@ package com.advmeds.network
  */
 object AdvmedsNetwork {
     /** 與 gradle.properties 的 LIBRARY_VERSION_NAME 保持一致 */
-    const val VERSION = "0.3.0"
+    const val VERSION = "0.3.1"
 }

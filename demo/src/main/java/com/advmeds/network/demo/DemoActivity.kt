@@ -43,7 +43,7 @@ class DemoActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        monitor = NetworkMonitor(this, logger = logger)
+        monitor = NetworkMonitor(this, logger = logger, heartbeatLogName = "SignalR")
         monitor.start()
         apiClient = OkHttpClient.Builder().addInterceptor(CompanyApiInterceptor(monitor)).build()
 

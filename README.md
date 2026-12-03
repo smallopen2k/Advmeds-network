@@ -43,7 +43,7 @@
 2. 在 `app/build.gradle` 加入（AAR 不會帶入相依套件，App 需自備 coroutines 1.6.4 以上與 OkHttp 4.7.2 以上）：
 
 ```groovy
-implementation files('libs/advmeds-network-0.3.0-release.aar')
+implementation files('libs/advmeds-network-0.3.1-release.aar')
 ```
 
 3. 讀時間網址是 `http://`，App 需允許明文連線（`usesCleartextTraffic` 或 network security config）。
