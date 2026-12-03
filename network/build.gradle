@@ -36,7 +36,12 @@ android {
 }
 
 dependencies {
-    // 第一階段只有純 Kotlin 判斷核心，不依賴 Android 或第三方套件
+    // 版本取兩個使用端中較舊者，不讓 Library 升級使用端（2026-12-03 查證：照護站 1.7.3、mWall 1.6.4）。
+    // AAR 以 files() 引用時不會帶入相依套件，使用端需自備 coroutines 與 OkHttp。
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.6.4'
+    // 照護站 4.12.0、mWall 4.7.2；只用於編譯，執行時用使用端自己的 OkHttp
+    compileOnly 'com.squareup.okhttp3:okhttp:4.7.2'
+
     testImplementation 'junit:junit:4.13.2'
 }
 

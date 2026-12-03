@@ -1,0 +1,33 @@
+// 實機驗證用的測試 App（計畫書決策 13），只裝測試機，不發佈
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace 'com.advmeds.network.demo'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.advmeds.network.demo'
+        minSdk 22
+        targetSdk 34
+        versionCode 1
+        versionName project.property('LIBRARY_VERSION_NAME')
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+}
+
+dependencies {
+    implementation project(':network')
+    // 版本同 mWall，模擬最舊的使用端
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.6.4'
+    implementation 'com.squareup.okhttp3:okhttp:4.7.2'
+}

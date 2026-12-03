@@ -1,6 +1,7 @@
 // 版本對齊使用端：照護站 mPHR_HealthStation_V2（AGP 8.1.1）與 mWall_Launcher（AGP 8.4.0），Kotlin 皆為 1.9.23。
 // 取兩者中較舊的 AGP，確保兩邊都能引用產出的 AAR。不要自行升級。
 plugins {
+    id 'com.android.application' version '8.1.1' apply false
     id 'com.android.library' version '8.1.1' apply false
     id 'org.jetbrains.kotlin.android' version '1.9.23' apply false
 }
